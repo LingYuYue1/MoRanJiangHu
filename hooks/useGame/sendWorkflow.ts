@@ -8,7 +8,6 @@ import { 提取剧情回忆标签 } from './memoryRecall';
 import { 执行剧情回忆检索 } from './recallWorkflow';
 import { 构建主剧情请求参数, type 主剧情系统上下文 } from './mainStoryRequest';
 import { 环境时间转标准串 } from './timeUtils';
-import { 构建COT伪装提示词 } from './promptRuntime';
 import { 分析世界到期触发 } from './worldEvolutionUtils';
 import { 按世界演变分流净化响应 } from './storyResponseGuards';
 import type { 响应命令处理状态 } from './responseCommandProcessor';
@@ -321,8 +320,10 @@ export const 执行主剧情发送工作流 = async (
     ]
         .filter(Boolean)
         .join('\n\n');
+    // 回忆检索任务与主剧情格式完全不同，不能注入主剧情的COT伪装提示词
+    // （主剧情伪装词要求输出<正文></正文>等标签，与回忆检索"严格只输出两行"冲突，会导致模型陷入重复循环）
     const recallCotPseudoPrompt = recallRuntimeGameConfig.启用COT伪装注入 !== false
-        ? 构建COT伪装提示词(recallRuntimeGameConfig)
+        ? '好的，将严格按格式输出检索结果：'
         : '';
 
     if (recallFeatureEnabled && recallRoundReady && !recallTag) {

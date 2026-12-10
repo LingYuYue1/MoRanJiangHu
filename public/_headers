@@ -1,0 +1,13 @@
+# 入口页与 HTML 永远不缓存，避免 WebView 拿旧 index.html 指向旧 chunk
+/
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/index.html
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/*.html
+  Cache-Control: no-store, no-cache, must-revalidate
+
+# 带哈希的静态资源可以长缓存
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

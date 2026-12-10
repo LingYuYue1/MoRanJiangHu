@@ -5,6 +5,7 @@ import ToggleSwitch from '../../ui/ToggleSwitch';
 import InlineSelect from '../../ui/InlineSelect';
 import { 规范化接口设置 } from '../../../utils/apiConfig';
 import { 默认文章优化提示词 } from '../../../prompts/runtime/defaults';
+import { 构建拉列表请求头, 应用本站中转 } from '../../../utils/requestHeaders';
 
 interface Props {
     settings: 接口设置结构;
@@ -37,6 +38,8 @@ const PolishModelSettings: React.FC<Props> = ({ settings, onSave }) => {
     const 独立模型开启 = Boolean(form.功能模型占位.文章优化独立模型开关);
     const 独立API地址 = (form.功能模型占位.文章优化API地址 || '').trim();
     const 独立API密钥 = (form.功能模型占位.文章优化API密钥 || '').trim();
+    const 方案ID = (form.功能模型占位.文章优化方案ID || '').trim();
+    const 选中方案 = 方案ID ? form.configs.find((cfg) => cfg.id === 方案ID) || null : null;
 
     const updatePlaceholder = <K extends keyof 功能模型占位配置结构>(key: K, value: 功能模型占位配置结构[K]) => {
         setForm(prev => ({
@@ -49,16 +52,17 @@ const PolishModelSettings: React.FC<Props> = ({ settings, onSave }) => {
     };
 
     const fetchModelsFromCurrentConfig = async (): Promise<string[] | null> => {
-        const resolvedBaseUrl = 独立模型开启 && 独立API地址
+        const resolvedBaseUrl = 选中方案?.baseUrl || (独立模型开启 && 独立API地址
             ? 独立API地址
-            : (activeConfig?.baseUrl || '');
-        const resolvedApiKey = 独立模型开启 && 独立API密钥
+            : (activeConfig?.baseUrl || ''));
+        const resolvedApiKey = 选中方案?.apiKey || (独立模型开启 && 独立API密钥
             ? 独立API密钥
-            : (activeConfig?.apiKey || '');
+            : (activeConfig?.apiKey || ''));
         if (!resolvedApiKey || !resolvedBaseUrl) {
             setMessage('请先填写可用的 API Key 与 Base URL（支持独立密钥）。');
             return null;
         }
+        let 拉列表失败原因 = '';
         try {
             const base = resolvedBaseUrl.replace(/\/+$/, '');
             const normalized = base.replace(/\/v1$/i, '');
@@ -68,21 +72,23 @@ const PolishModelSettings: React.FC<Props> = ({ settings, onSave }) => {
                 `${base}/models`
             ]));
             for (const url of candidateUrls) {
-                const res = await fetch(url, {
-                    headers: {
-                        Authorization: `Bearer ${resolvedApiKey}`
-                    }
+                const res = await fetch(应用本站中转(url), {
+                    headers: 构建拉列表请求头(settings, resolvedBaseUrl, resolvedApiKey, 选中方案?.自定义请求头 || form.功能模型占位.文章优化自定义请求头 || '')
                 });
-                if (!res.ok) continue;
+                if (!res.ok) {
+                    const errBody = await res.text().catch(() => '');
+                    拉列表失败原因 = `HTTP ${res.status}${errBody ? `：${errBody.slice(0, 200)}` : ''}`;
+                    continue;
+                }
                 const data = await res.json();
                 if (data && Array.isArray(data.data)) {
                     return data.data.map((m: any) => m?.id).filter(Boolean);
                 }
             }
-            setMessage('获取失败：返回格式错误。');
+            setMessage(`获取失败：${拉列表失败原因 || '返回格式里没有 data 数组'}`);
             return null;
         } catch (e: any) {
-            setMessage(`获取失败：${e.message}`);
+            setMessage(`获取失败：网络错误 ${e?.message || e}${拉列表失败原因 ? `（末次：${拉列表失败原因}）` : ''}`);
             return null;
         }
     };
@@ -190,6 +196,25 @@ const PolishModelSettings: React.FC<Props> = ({ settings, onSave }) => {
                     </GameButton>
                 </div>
                 <div className="space-y-1">
+                    <label className="text-xs text-gray-300">接口方案</label>
+                    <InlineSelect
+                        value={方案ID}
+                        options={[
+                            { value: '', label: `跟随主剧情（${activeConfig?.名称 || '未配置'}）` },
+                            ...form.configs.map((cfg) => ({ value: cfg.id, label: cfg.名称 }))
+                        ]}
+                        onChange={(value) => updatePlaceholder('文章优化方案ID', value)}
+                        disabled={!独立模型开启}
+                        placeholder="选择接口方案"
+                        buttonClassName={独立模型开启
+                            ? 'bg-black/50 border-gray-600 py-2.5'
+                            : 'bg-black/30 border-gray-700 py-2.5'}
+                        />
+                    <div className="text-[11px] text-gray-500">
+                        选中方案后自动用它的地址、密钥与请求头，下面两栏留空即可。
+                    </div>
+                </div>
+                <div className="space-y-1">
                     <label className="text-xs text-gray-300">文章优化独立 API 地址（可选）</label>
                     <input
                         type="text"
@@ -223,6 +248,25 @@ const PolishModelSettings: React.FC<Props> = ({ settings, onSave }) => {
                     />
                     <div className="text-[11px] text-gray-500">
                         留空则复用主剧情 API Key；填写后文章优化请求优先使用该密钥。
+                    </div>
+                </div>
+
+                <div className="space-y-1">
+                    <label className="text-xs text-gray-300">文章优化独立自定义请求头（可选）</label>
+                    <textarea
+                        value={form.功能模型占位.文章优化自定义请求头 || ''}
+                        onChange={(e) => updatePlaceholder('文章优化自定义请求头', e.target.value)}
+                        placeholder={'一行一条，格式 Key: Value\n例如  x-api-key: sk-xxx'}
+                        rows={2}
+                        disabled={!独立模型开启}
+                        className={`w-full border p-2 text-white rounded-md outline-none resize-y font-mono text-xs ${
+                            独立模型开启
+                                ? 'bg-black/50 border-gray-700 focus:border-cyan-400'
+                                : 'bg-black/30 border-gray-800 text-gray-400'
+                        }`}
+                    />
+                    <div className="text-[11px] text-gray-500">
+                        一行一条 Key: Value。留空则按同域名接口配置自动继承；OpenCode 的会话头会自动补齐，不用手填。
                     </div>
                 </div>
 

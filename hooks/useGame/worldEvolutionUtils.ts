@@ -1,6 +1,7 @@
 import { normalizeStateCommandKey } from '../../utils/stateHelpers';
 import { normalizeCanonicalGameTime, 环境时间转标准串, 结构化时间转标准串 } from './timeUtils';
 import { 格式化短期记忆展示文本 } from './memoryUtils';
+import { 构建世界注入视图 } from '../../utils/worldContextOptimizer';
 
 type 世界演变命令 = {
     action: 'add' | 'set' | 'push' | 'delete';
@@ -196,6 +197,10 @@ export const 构建世界演变上下文文本 = (params: {
         ...dynamicHints.map(item => `线索驱动：${item}`),
         ...dueHints.map(item => `到期驱动：${item}`)
     ];
+    const worldForPrompt = 构建世界注入视图(params.worldData, {
+        mode: 'world_evolution',
+        envData: params.envData
+    });
 
     return [
         '【世界观提示词】',
@@ -211,7 +216,7 @@ export const 构建世界演变上下文文本 = (params: {
         序列化世界演变展示上下文(params.envData ?? {}),
         '',
         '【当前世界】',
-        序列化世界演变展示上下文(params.worldData ?? {}),
+        序列化世界演变展示上下文(worldForPrompt),
         '',
         '【当前剧情锚点】',
         序列化世界演变展示上下文(提炼世界演变剧情锚点(params.storyData)),

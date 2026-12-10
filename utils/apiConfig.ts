@@ -433,34 +433,58 @@ export const 默认功能模型占位: 功能模型占位配置结构 = {
     文章优化独立模型开关: false,
     小说拆分功能启用: false,
     小说拆分独立模型开关: false,
+    小说导出独立模型开关: false,
     剧情回忆使用模型: '',
     剧情回忆API地址: '',
     剧情回忆API密钥: '',
+    剧情回忆自定义请求头: '',
+    剧情回忆方案ID: '',
     记忆总结使用模型: '',
     记忆总结API地址: '',
     记忆总结API密钥: '',
+    记忆总结自定义请求头: '',
+    记忆总结方案ID: '',
     世界演变使用模型: '',
     世界演变API地址: '',
     世界演变API密钥: '',
+    世界演变自定义请求头: '',
+    世界演变方案ID: '',
     变量计算使用模型: '',
     变量计算API地址: '',
     变量计算API密钥: '',
+    变量计算自定义请求头: '',
+    变量计算方案ID: '',
     规划分析使用模型: '',
     规划分析API地址: '',
     规划分析API密钥: '',
+    规划分析自定义请求头: '',
+    规划分析方案ID: '',
     女主规划使用模型: '',
     女主规划API地址: '',
     女主规划API密钥: '',
+    女主规划自定义请求头: '',
+    女主规划方案ID: '',
     剧情规划使用模型: '',
     剧情规划API地址: '',
     剧情规划API密钥: '',
+    剧情规划自定义请求头: '',
+    剧情规划方案ID: '',
     文章优化使用模型: '',
     文章优化API地址: '',
     文章优化API密钥: '',
+    文章优化自定义请求头: '',
+    文章优化方案ID: '',
     文章优化提示词: 默认文章优化提示词,
     小说拆分使用模型: '',
     小说拆分API地址: '',
     小说拆分API密钥: '',
+    小说拆分自定义请求头: '',
+    小说拆分方案ID: '',
+    小说导出使用模型: '',
+    小说导出API地址: '',
+    小说导出API密钥: '',
+    小说导出自定义请求头: '',
+    小说导出方案ID: '',
     小说拆分RPM限制: 10,
     小说拆分按N章分组: 5,
     小说拆分单次处理批量: 1,
@@ -869,6 +893,57 @@ const 标准化供应商 = (value: unknown, fallback: 接口供应商类型): �
     return fallback;
 };
 
+const 提取主机名 = (urlRaw: unknown): string => {
+    const url = 读取字符串(urlRaw).trim();
+    if (!url) return '';
+    try {
+        return new URL(url).host.toLowerCase();
+    } catch {
+        return '';
+    }
+};
+
+/**
+ * 副模型经常换服务商（变量、记忆走另一家中转）。
+ * 独立 Base URL 一旦换了域名，主配置的自定义请求头就不该再跟过去，
+ * 所以按主机名在已有接口配置里捞一次同源的自定义头。
+ */
+/**
+ * 副模型经常换服务商（变量、记忆走另一家中转）。
+ * 规则：没填独立地址 → 沿用主配置；填了同域地址 → 沿用主配置；
+ * 换了域名 → 只认配置表里同域的条目，找不到就不带，避免把 A 家的头发给 B 家。
+ */
+export const 解析副模型自定义请求头 = (
+    settings: 接口设置结构,
+    current: 当前可用接口结构 | null,
+    baseUrlRaw: unknown,
+    自身请求头?: string
+): string | undefined => {
+    const own = (自身请求头 || '').trim();
+    if (own) return own;
+    const host = 提取主机名(baseUrlRaw);
+    if (!host) return current?.自定义请求头;
+    const sameHostInConfigs = 匹配同源自定义请求头(settings, baseUrlRaw);
+    if (sameHostInConfigs) return sameHostInConfigs;
+    if (current && 提取主机名(current.baseUrl) === host) return current.自定义请求头;
+    return undefined;
+};
+
+export const 匹配同源自定义请求头 = (
+    settings: 接口设置结构,
+    baseUrlRaw: unknown
+): string | undefined => {
+    const host = 提取主机名(baseUrlRaw);
+    if (!host) return undefined;
+    const configs = Array.isArray(settings?.configs) ? settings.configs : [];
+    const matched = configs.find((cfg) => {
+        const custom = (cfg?.自定义请求头 || '').trim();
+        if (!custom) return false;
+        return 提取主机名(cfg?.baseUrl) === host;
+    });
+    return matched?.自定义请求头;
+};
+
 const 读取布尔值 = (value: unknown): boolean | undefined => {
     if (typeof value === 'boolean') return value;
     return undefined;
@@ -907,6 +982,8 @@ const 标准化单配置 = (raw: any, index: number): 单接口配置结构 => {
 
     const createdAt = typeof raw?.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : now;
     const updatedAt = typeof raw?.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : now;
+    const 自定义请求头 = 读取字符串(raw?.自定义请求头 ?? raw?.customHeaders).replace(/\r\n/g, '\n').trim();
+    const 禁用预填充 = typeof raw?.禁用预填充 === 'boolean' && raw.禁用预填充 ? true : undefined;
 
     return {
         id,
@@ -919,6 +996,8 @@ const 标准化单配置 = (raw: any, index: number): 单接口配置结构 => {
         model,
         maxTokens,
         temperature,
+        自定义请求头: 自定义请求头 || undefined,
+        禁用预填充,
         createdAt,
         updatedAt
     };
@@ -1024,34 +1103,58 @@ const 标准化功能模型占位 = (raw: any): 功能模型占位配置结构 =
         文章优化独立模型开关: Boolean(raw?.文章优化独立模型开关),
         小说拆分功能启用: Boolean(raw?.小说拆分功能启用),
         小说拆分独立模型开关: Boolean(raw?.小说拆分独立模型开关),
+        小说导出独立模型开关: Boolean(raw?.小说导出独立模型开关),
         剧情回忆使用模型: 读取字符串(raw?.剧情回忆使用模型),
         剧情回忆API地址: 读取字符串(raw?.剧情回忆API地址),
         剧情回忆API密钥: 读取字符串(raw?.剧情回忆API密钥),
+        剧情回忆自定义请求头: 读取字符串(raw?.剧情回忆自定义请求头),
+        剧情回忆方案ID: 读取字符串(raw?.剧情回忆方案ID),
         记忆总结使用模型: 读取字符串(raw?.记忆总结使用模型),
         记忆总结API地址: 读取字符串(raw?.记忆总结API地址),
         记忆总结API密钥: 读取字符串(raw?.记忆总结API密钥),
+        记忆总结自定义请求头: 读取字符串(raw?.记忆总结自定义请求头),
+        记忆总结方案ID: 读取字符串(raw?.记忆总结方案ID),
         世界演变使用模型: 读取字符串(raw?.世界演变使用模型),
         世界演变API地址: 读取字符串(raw?.世界演变API地址),
         世界演变API密钥: 读取字符串(raw?.世界演变API密钥),
+        世界演变自定义请求头: 读取字符串(raw?.世界演变自定义请求头),
+        世界演变方案ID: 读取字符串(raw?.世界演变方案ID),
         变量计算使用模型: 读取字符串(raw?.变量计算使用模型),
         变量计算API地址: 读取字符串(raw?.变量计算API地址),
         变量计算API密钥: 读取字符串(raw?.变量计算API密钥),
+        变量计算自定义请求头: 读取字符串(raw?.变量计算自定义请求头),
+        变量计算方案ID: 读取字符串(raw?.变量计算方案ID),
         规划分析使用模型: 读取字符串(raw?.规划分析使用模型 || legacyPlanningModel),
         规划分析API地址: 读取字符串(raw?.规划分析API地址 || legacyPlanningBaseUrl),
         规划分析API密钥: 读取字符串(raw?.规划分析API密钥 || legacyPlanningApiKey),
+        规划分析自定义请求头: 读取字符串(raw?.规划分析自定义请求头),
+        规划分析方案ID: 读取字符串(raw?.规划分析方案ID),
         女主规划使用模型: 读取字符串(raw?.女主规划使用模型),
         女主规划API地址: 读取字符串(raw?.女主规划API地址),
         女主规划API密钥: 读取字符串(raw?.女主规划API密钥),
+        女主规划自定义请求头: 读取字符串(raw?.女主规划自定义请求头),
+        女主规划方案ID: 读取字符串(raw?.女主规划方案ID),
         剧情规划使用模型: 读取字符串(raw?.剧情规划使用模型),
         剧情规划API地址: 读取字符串(raw?.剧情规划API地址),
         剧情规划API密钥: 读取字符串(raw?.剧情规划API密钥),
+        剧情规划自定义请求头: 读取字符串(raw?.剧情规划自定义请求头),
+        剧情规划方案ID: 读取字符串(raw?.剧情规划方案ID),
         文章优化使用模型: 读取字符串(raw?.文章优化使用模型),
         文章优化API地址: 读取字符串(raw?.文章优化API地址),
         文章优化API密钥: 读取字符串(raw?.文章优化API密钥),
+        文章优化自定义请求头: 读取字符串(raw?.文章优化自定义请求头),
+        文章优化方案ID: 读取字符串(raw?.文章优化方案ID),
         文章优化提示词: polishPromptCandidate.trim().length > 0 ? polishPromptCandidate : 默认文章优化提示词,
         小说拆分使用模型: 读取字符串(raw?.小说拆分使用模型),
         小说拆分API地址: 读取字符串(raw?.小说拆分API地址),
         小说拆分API密钥: 读取字符串(raw?.小说拆分API密钥),
+        小说拆分自定义请求头: 读取字符串(raw?.小说拆分自定义请求头),
+        小说拆分方案ID: 读取字符串(raw?.小说拆分方案ID),
+        小说导出使用模型: 读取字符串(raw?.小说导出使用模型),
+        小说导出API地址: 读取字符串(raw?.小说导出API地址),
+        小说导出API密钥: 读取字符串(raw?.小说导出API密钥),
+        小说导出自定义请求头: 读取字符串(raw?.小说导出自定义请求头),
+        小说导出方案ID: 读取字符串(raw?.小说导出方案ID),
         小说拆分RPM限制: Math.max(1, Number(raw?.小说拆分RPM限制) || 10),
         小说拆分按N章分组: Math.max(1, Number(raw?.小说拆分按N章分组) || 5),
         小说拆分单次处理批量: Math.max(1, Number(raw?.小说拆分单次处理批量) || 1),
@@ -1219,7 +1322,7 @@ export const 规范化接口设置 = (raw: unknown): 接口设置结构 => {
     };
 };
 
-export type 当前可用接口结构 = Pick<单接口配置结构, 'id' | '名称' | '供应商' | '协议覆盖' | 'baseUrl' | 'apiKey' | 'model' | 'maxTokens' | 'temperature'> & {
+export type 当前可用接口结构 = Pick<单接口配置结构, 'id' | '名称' | '供应商' | '协议覆盖' | 'baseUrl' | 'apiKey' | 'model' | 'maxTokens' | 'temperature' | '自定义请求头' | '禁用预填充'> & {
     图片后端类型?: 功能模型占位配置结构['文生图后端类型'];
     图片接口路径?: string;
     图片接口路径模式?: 功能模型占位配置结构['文生图接口路径模式'];
@@ -1362,8 +1465,39 @@ export const 获取当前接口配置 = (settings: 接口设置结构): 当前�
         apiKey: active.apiKey,
         model: active.model,
         maxTokens: active.maxTokens,
-        temperature: active.temperature
+        temperature: active.temperature,
+        自定义请求头: active.自定义请求头,
+        禁用预填充: active.禁用预填充
     };
+};
+
+/**
+ * 把一条「接口方案」（configs 里的一项）转换成运行时可用的接口配置。
+ * model 留空时用方案自带的模型。
+ */
+export const 由方案构建接口配置 = (
+    cfg: 单接口配置结构,
+    model?: string
+): 当前可用接口结构 => ({
+    id: cfg.id,
+    名称: cfg.名称,
+    供应商: cfg.供应商,
+    协议覆盖: cfg.协议覆盖 || 'auto',
+    baseUrl: cfg.baseUrl,
+    apiKey: cfg.apiKey,
+    model: 读取字符串(model).trim() || cfg.model,
+    maxTokens: cfg.maxTokens,
+    temperature: cfg.temperature,
+    自定义请求头: cfg.自定义请求头,
+    禁用预填充: cfg.禁用预填充
+});
+
+/** 按方案 ID 取方案；ID 为空或找不到返回 undefined。 */
+export const 按ID取接口方案 = (settings: 接口设置结构, idRaw: unknown): 单接口配置结构 | undefined => {
+    const id = 读取字符串(idRaw).trim();
+    if (!id) return undefined;
+    const configs = Array.isArray(settings?.configs) ? settings.configs : [];
+    return configs.find((cfg) => cfg?.id === id);
 };
 
 export const 获取主剧情接口配置 = (settings: 接口设置结构): 当前可用接口结构 | null => {
@@ -1384,6 +1518,8 @@ export const 获取剧情回忆接口配置 = (settings: 接口设置结构): �
     const enabled = Boolean(feature?.剧情回忆独立模型开关);
     if (!enabled) return null;
     const recallModel = 读取字符串(feature?.剧情回忆使用模型).trim();
+    const 回忆方案 = 按ID取接口方案(settings, feature?.剧情回忆方案ID);
+    if (回忆方案) return 由方案构建接口配置(回忆方案, recallModel);
     if (!recallModel) return null;
     const recallBaseUrl = 读取字符串(feature?.剧情回忆API地址).trim();
     const recallApiKey = 读取字符串(feature?.剧情回忆API密钥).trim();
@@ -1394,6 +1530,7 @@ export const 获取剧情回忆接口配置 = (settings: 接口设置结构): �
         协议覆盖: recallBaseUrl ? 'auto' : current.协议覆盖,
         baseUrl: recallBaseUrl || current.baseUrl,
         apiKey: recallApiKey || current.apiKey,
+        自定义请求头: 解析副模型自定义请求头(settings, current, recallBaseUrl, 读取字符串(feature?.剧情回忆自定义请求头)),
         model: recallModel
     };
 };
@@ -1410,6 +1547,8 @@ export const 获取记忆总结接口配置 = (settings: 接口设置结构): �
         return current;
     }
     const summaryModel = 读取字符串(feature?.记忆总结使用模型).trim();
+    const 总结方案 = 按ID取接口方案(settings, feature?.记忆总结方案ID);
+    if (总结方案) return 由方案构建接口配置(总结方案, summaryModel);
     if (!summaryModel) return null;
     const summaryBaseUrl = 读取字符串(feature?.记忆总结API地址).trim();
     const summaryApiKey = 读取字符串(feature?.记忆总结API密钥).trim();
@@ -1421,6 +1560,7 @@ export const 获取记忆总结接口配置 = (settings: 接口设置结构): �
         协议覆盖: summaryBaseUrl ? 'auto' : current.协议覆盖,
         baseUrl: summaryBaseUrl || current.baseUrl,
         apiKey: summaryApiKey || current.apiKey,
+        自定义请求头: 解析副模型自定义请求头(settings, current, summaryBaseUrl, 读取字符串(feature?.记忆总结自定义请求头)),
         model: summaryModel
     };
 };
@@ -1433,6 +1573,8 @@ export const 获取文章优化接口配置 = (settings: 接口设置结构): �
     const independent = Boolean(feature?.文章优化独立模型开关);
     if (!independent) return null;
     const polishModel = 读取字符串(feature?.文章优化使用模型).trim();
+    const 润色方案 = 按ID取接口方案(settings, feature?.文章优化方案ID);
+    if (润色方案) return 由方案构建接口配置(润色方案, polishModel);
     if (!polishModel) return null;
     const polishBaseUrl = 读取字符串(feature?.文章优化API地址).trim();
     const polishApiKey = 读取字符串(feature?.文章优化API密钥).trim();
@@ -1444,8 +1586,62 @@ export const 获取文章优化接口配置 = (settings: 接口设置结构): �
         协议覆盖: polishBaseUrl ? 'auto' : current.协议覆盖,
         baseUrl: polishBaseUrl || current.baseUrl,
         apiKey: polishApiKey || current.apiKey,
+        自定义请求头: 解析副模型自定义请求头(settings, current, polishBaseUrl, 读取字符串(feature?.文章优化自定义请求头)),
         model: polishModel
     };
+};
+
+export const 获取小说导出独立接口配置 = (settings: 接口设置结构): 当前可用接口结构 | null => {
+    const current = 获取当前接口配置(settings);
+    const feature = (settings as any)?.功能模型占位;
+    const enabled = Boolean(feature?.小说导出独立模型开关);
+    const model = 读取字符串(feature?.小说导出使用模型).trim();
+    const baseUrl = 读取字符串(feature?.小说导出API地址).trim();
+    const apiKey = 读取字符串(feature?.小说导出API密钥).trim();
+    const 小说导出最大输出Token = 32_768;
+
+    const 导出方案 = 按ID取接口方案(settings, feature?.小说导出方案ID);
+    if (enabled && 导出方案) {
+        return { ...由方案构建接口配置(导出方案, model), maxTokens: 小说导出最大输出Token };
+    }
+
+    if (enabled && baseUrl && apiKey && model) {
+        return {
+            id: current?.id || 'novel_export_dedicated',
+            名称: current?.名称 || '导出小说独立接口',
+            供应商: 推断供应商(baseUrl),
+            协议覆盖: 'auto',
+            baseUrl,
+            apiKey,
+            model,
+            maxTokens: 小说导出最大输出Token,
+            temperature: current?.temperature,
+            自定义请求头: 解析副模型自定义请求头(settings, current, baseUrl, 读取字符串(feature?.小说导出自定义请求头))
+        };
+    }
+
+    if (!enabled || !current || !model) return null;
+    const supplier = baseUrl ? 推断供应商(baseUrl) : current.供应商;
+    return {
+        ...current,
+        供应商: supplier,
+        协议覆盖: baseUrl ? 'auto' : current.协议覆盖,
+        baseUrl: baseUrl || current.baseUrl,
+        apiKey: apiKey || current.apiKey,
+        自定义请求头: 解析副模型自定义请求头(settings, current, baseUrl, 读取字符串(feature?.小说导出自定义请求头)),
+        model,
+        maxTokens: 小说导出最大输出Token
+    };
+};
+
+export const 获取小说导出接口配置 = (settings: 接口设置结构): 当前可用接口结构 | null => {
+    const novelExportApi = 获取小说导出独立接口配置(settings);
+    if (接口配置是否可用(novelExportApi)) return novelExportApi;
+    const articleApi = 获取文章优化接口配置(settings);
+    if (接口配置是否可用(articleApi)) return articleApi;
+    const currentApi = 获取当前接口配置(settings);
+    if (接口配置是否可用(currentApi)) return currentApi;
+    return null;
 };
 
 export const 获取变量计算接口配置 = (settings: 接口设置结构): 当前可用接口结构 | null => {
@@ -1455,6 +1651,8 @@ export const 获取变量计算接口配置 = (settings: 接口设置结构): �
     const feature = (settings as any)?.功能模型占位;
     const enabled = Boolean(feature?.变量计算独立模型开关);
     const variableModel = 读取字符串(feature?.变量计算使用模型).trim();
+    const 变量方案 = 按ID取接口方案(settings, feature?.变量计算方案ID);
+    if (enabled && 变量方案) return 由方案构建接口配置(变量方案, variableModel);
     if (!enabled || !variableModel) return null;
     const variableBaseUrl = 读取字符串(feature?.变量计算API地址).trim();
     const variableApiKey = 读取字符串(feature?.变量计算API密钥).trim();
@@ -1466,6 +1664,7 @@ export const 获取变量计算接口配置 = (settings: 接口设置结构): �
         协议覆盖: variableBaseUrl ? 'auto' : current.协议覆盖,
         baseUrl: variableBaseUrl || current.baseUrl,
         apiKey: variableApiKey || current.apiKey,
+        自定义请求头: 解析副模型自定义请求头(settings, current, variableBaseUrl, 读取字符串(feature?.变量计算自定义请求头)),
         model: variableModel
     };
 };
@@ -1482,6 +1681,8 @@ export const 获取世界演变接口配置 = (settings: 接口设置结构): �
     const feature = (settings as any)?.功能模型占位;
     const enabled = Boolean(feature?.世界演变独立模型开关);
     const worldModel = 读取字符串(feature?.世界演变使用模型).trim();
+    const 世界方案 = 按ID取接口方案(settings, feature?.世界演变方案ID);
+    if (enabled && 世界方案) return 由方案构建接口配置(世界方案, worldModel);
     if (!enabled || !worldModel) return null;
     const worldBaseUrl = 读取字符串(feature?.世界演变API地址).trim();
     const worldApiKey = 读取字符串(feature?.世界演变API密钥).trim();
@@ -1493,6 +1694,7 @@ export const 获取世界演变接口配置 = (settings: 接口设置结构): �
         协议覆盖: worldBaseUrl ? 'auto' : current.协议覆盖,
         baseUrl: worldBaseUrl || current.baseUrl,
         apiKey: worldApiKey || current.apiKey,
+        自定义请求头: 解析副模型自定义请求头(settings, current, worldBaseUrl, 读取字符串(feature?.世界演变自定义请求头)),
         model: worldModel
     };
 };
@@ -1505,6 +1707,11 @@ export const 获取小说拆分接口配置 = (settings: 接口设置结构): �
     const dedicatedModel = 读取字符串(feature?.小说拆分使用模型).trim();
     const 小说拆分最大输出Token = 32_768;
 
+    const 拆分方案 = 按ID取接口方案(settings, feature?.小说拆分方案ID);
+    if (拆分方案) {
+        return { ...由方案构建接口配置(拆分方案, dedicatedModel), maxTokens: 小说拆分最大输出Token };
+    }
+
     if (baseUrl && apiKey && dedicatedModel) {
         return {
             id: current?.id || 'novel_decomposition_dedicated',
@@ -1515,7 +1722,8 @@ export const 获取小说拆分接口配置 = (settings: 接口设置结构): �
             apiKey,
             model: dedicatedModel,
             maxTokens: 小说拆分最大输出Token,
-            temperature: current?.temperature
+            temperature: current?.temperature,
+            自定义请求头: 解析副模型自定义请求头(settings, current, baseUrl, 读取字符串(feature?.小说拆分自定义请求头))
         };
     }
 
@@ -1534,6 +1742,7 @@ export const 获取小说拆分接口配置 = (settings: 接口设置结构): �
         协议覆盖: baseUrl ? 'auto' : current.协议覆盖,
         baseUrl: baseUrl || current.baseUrl,
         apiKey: apiKey || current.apiKey,
+        自定义请求头: 解析副模型自定义请求头(settings, current, baseUrl, 读取字符串(feature?.小说拆分自定义请求头)),
         model,
         maxTokens: 小说拆分最大输出Token
     };
@@ -1552,6 +1761,12 @@ export const 获取规划分析接口配置 = (settings: 接口设置结构): �
         || feature?.剧情规划使用模型
         || feature?.女主规划使用模型
     ).trim();
+    const 规划方案 = 按ID取接口方案(
+        settings,
+        feature?.规划分析方案ID || feature?.剧情规划方案ID || feature?.女主规划方案ID
+    );
+    if (enabled && 规划方案) return 由方案构建接口配置(规划方案, model);
+
     if (!enabled || !model) return null;
     const baseUrl = 读取字符串(
         feature?.规划分析API地址
@@ -1571,6 +1786,7 @@ export const 获取规划分析接口配置 = (settings: 接口设置结构): �
         协议覆盖: baseUrl ? 'auto' : current.协议覆盖,
         baseUrl: baseUrl || current.baseUrl,
         apiKey: apiKey || current.apiKey,
+        自定义请求头: 解析副模型自定义请求头(settings, current, baseUrl, 读取字符串(feature?.规划分析自定义请求头 || feature?.剧情规划自定义请求头 || feature?.女主规划自定义请求头)),
         model
     };
 };

@@ -46,6 +46,7 @@ import { 构建同人运行时提示词包, 应用境界体系区块替换 } fro
 import { 构建女主剧情规划协议 } from '../../prompts/core/heroinePlan';
 import { 构建女主规划专项提示词 } from '../../prompts/core/heroinePlanCot';
 import { 核心_境界体系 } from '../../prompts/core/realm';
+import { 构建世界注入视图 } from '../../utils/worldContextOptimizer';
 
 export type 运行时提示词状态 = {
     当前启用: boolean;
@@ -573,7 +574,10 @@ export const 构建系统提示词 = ({
             : ''
     );
     const 构建世界状态文本 = (payload: any) => {
-        const world = 规范化世界状态(payload?.世界);
+        const world = 构建世界注入视图(规范化世界状态(payload?.世界), {
+            mode: 'story',
+            envData: payload?.环境
+        });
         const 取文本 = (value: any) => (typeof value === 'string' ? value : '');
         const 取数组 = (value: any) => (Array.isArray(value) ? value : []);
         const orderedWorld = {

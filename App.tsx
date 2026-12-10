@@ -7,9 +7,10 @@ import ChatList from './components/features/Chat/ChatList';
 import InputArea from './components/features/Chat/InputArea';
 import LandingPage from './components/layout/LandingPage';
 import InAppConfirmModal, { ConfirmOptions } from './components/ui/InAppConfirmModal';
+import AppUpdateProgressModal from './components/ui/AppUpdateProgressModal';
 import { useGame } from './hooks/useGame';
 import { 环境时间转标准串, normalizeCanonicalGameTime, 结构化时间转标准串 } from './hooks/useGame/timeUtils';
-import { 获取文生图接口配置, 获取生图词组转化器接口配置, 接口配置是否可用 } from './utils/apiConfig';
+import { 获取小说导出接口配置, 获取文生图接口配置, 获取生图词组转化器接口配置, 接口配置是否可用 } from './utils/apiConfig';
 import { 构建字体注入样式文本, 构建UI文字CSS变量 } from './utils/visualSettings';
 import { 获取图片资源文本地址 } from './utils/imageAssets';
 import { MusicProvider } from './components/features/Music/MusicProvider';
@@ -70,6 +71,7 @@ const NpcMemorySummaryFlowMobileModal = 创建可预加载懒组件(() => import
 const SaveLoadModal = 创建可预加载懒组件(() => import('./components/features/SaveLoad/SaveLoadModal'));
 const MobileMusicPlayer = 创建可预加载懒组件(() => import('./components/features/Music/mobile/MobileMusicPlayer'));
 const NovelDecompositionWorkbenchModal = 创建可预加载懒组件(() => import('./components/features/NovelDecomposition/NovelDecompositionWorkbenchModal'));
+const NovelExportWorkbenchModal = 创建可预加载懒组件(() => import('./components/features/NovelExport/NovelExportWorkbenchModal'));
 
 const 懒加载占位: React.FC = () => (
     <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/45 px-6 py-10 text-center backdrop-blur-[2px]">
@@ -90,6 +92,7 @@ const App: React.FC = () => {
     const [showImageManager, setShowImageManager] = React.useState(false);
     const [showWorldbookManager, setShowWorldbookManager] = React.useState(false);
     const [showNovelDecompositionWorkbench, setShowNovelDecompositionWorkbench] = React.useState(false);
+    const [showNovelExportWorkbench, setShowNovelExportWorkbench] = React.useState(false);
     const [showMobileMusic, setShowMobileMusic] = React.useState(false);
     const [chatContentHidden, setChatContentHidden] = React.useState(false);
     const [sceneQuickGenHint, setSceneQuickGenHint] = React.useState(false);
@@ -455,6 +458,7 @@ const App: React.FC = () => {
         state.showMemory ? '记忆' :
         showImageManager ? '图册' :
         showNovelDecompositionWorkbench ? '小说分解' :
+        showNovelExportWorkbench ? '导出小说' :
         state.showSaveLoad.show ? (state.showSaveLoad.mode === 'save' ? '保存' : '读取') :
         state.showSettings ? '设置' :
         showMobileMusic ? '音乐' :
@@ -478,6 +482,7 @@ const App: React.FC = () => {
         setters.setShowMemory(false);
         setShowImageManager(false);
         setShowNovelDecompositionWorkbench(false);
+        setShowNovelExportWorkbench(false);
         setters.setShowSaveLoad({ show: false, mode: 'save' });
         setters.setShowSettings(false);
         setShowMobileMusic(false);
@@ -506,6 +511,7 @@ const App: React.FC = () => {
     const openLoad = React.useCallback(() => setters.setShowSaveLoad({ show: true, mode: 'load' }), [setters]);
     const closeSettings = React.useCallback(() => setters.setShowSettings(false), [setters]);
     const closeNovelDecompositionWorkbench = React.useCallback(() => setShowNovelDecompositionWorkbench(false), []);
+    const closeNovelExportWorkbench = React.useCallback(() => setShowNovelExportWorkbench(false), []);
     const closeSaveLoad = React.useCallback(() => setters.setShowSaveLoad({ show: false, mode: 'save' }), [setters]);
     const closeWorldbookManager = React.useCallback(() => setShowWorldbookManager(false), []);
     const closeMobileMusic = React.useCallback(() => setShowMobileMusic(false), []);
@@ -536,6 +542,29 @@ const App: React.FC = () => {
         }
 
         setShowNovelDecompositionWorkbench(true);
+    }, [closeAllPanels, requestConfirm, setters, state.apiConfig]);
+    const openNovelExportWorkbench = React.useCallback(() => {
+        setShowNovelExportWorkbench(true);
+    }, []);
+    const openNovelExportWithCheck = React.useCallback(async () => {
+        const exportApi = 获取小说导出接口配置(state.apiConfig);
+
+        if (!接口配置是否可用(exportApi)) {
+            const accepted = await requestConfirm({
+                title: '先配置导出小说接口',
+                message: '导出小说现在从手机端独立打开。\n\n请先在“设置 -> 导出小说接口”里填写独立配置，或让它回退到主接口。\n\n是否现在前往设置？',
+                confirmText: '前往设置',
+                cancelText: '取消'
+            });
+            if (accepted) {
+                closeAllPanels();
+                setters.setActiveTab('novel_export_api');
+                setters.setShowSettings(true);
+            }
+            return;
+        }
+
+        setShowNovelExportWorkbench(true);
     }, [closeAllPanels, requestConfirm, setters, state.apiConfig]);
     const handleStartFromLanding = React.useCallback(() => actions.handleStartNewGameWizard(), [actions]);
     const handleReturnToHomeFromSettings = React.useCallback(async () => {
@@ -647,6 +676,9 @@ const App: React.FC = () => {
             case '小说分解':
                 void openNovelDecompositionWorkbench();
                 break;
+            case '导出小说':
+                void openNovelExportWithCheck();
+                break;
             case '保存':
                 setters.setShowSaveLoad({ show: true, mode: 'save' });
                 break;
@@ -662,7 +694,7 @@ const App: React.FC = () => {
             default:
                 break;
         }
-    }, [activeMobileWindow, closeAllPanels, openImageManagerWithCheck, openNovelDecompositionWorkbench, setters, 启用修炼体系]);
+    }, [activeMobileWindow, closeAllPanels, openImageManagerWithCheck, openNovelDecompositionWorkbench, openNovelExportWithCheck, setters, 启用修炼体系]);
 
     React.useEffect(() => {
         if (!启用修炼体系 && state.showKungfu) {
@@ -673,7 +705,7 @@ const App: React.FC = () => {
 
     return (
         <MusicProvider visualConfig={state.visualConfig} onSaveVisual={actions.saveVisualSettings}>
-            <div className="h-screen w-screen overflow-hidden bg-ink-black relative flex flex-col p-3 transition-colors duration-500" style={uiTextStyleVars}>
+            <div className="h-[100dvh] w-full overflow-hidden bg-ink-black relative flex flex-col p-0 md:p-3 transition-colors duration-500" style={uiTextStyleVars}>
                 {fontFaceStyleText && <style>{fontFaceStyleText}</style>}
             
             {/* View Switching */}
@@ -711,10 +743,10 @@ const App: React.FC = () => {
 
             {state.view === 'game' && (
                 /* Main Game Frame Container */
-                <div className="relative flex-1 flex flex-col w-full h-full rounded-2xl overflow-hidden bg-ink-black shadow-2xl">
+                <div className="relative flex-1 flex flex-col w-full h-full overflow-hidden bg-ink-black md:rounded-2xl md:shadow-2xl">
 
                     {/* 顶部导航栏 */}
-                    <div className="shrink-0 z-40 bg-ink-black/90 border-b border-wuxia-gold/20 shadow-[0_10px_30px_rgba(0,0,0,0.8)] relative rounded-t-xl overflow-visible mx-1 mt-1">
+                    <div className="shrink-0 z-40 bg-ink-black/90 border-b border-wuxia-gold/20 shadow-[0_10px_30px_rgba(0,0,0,0.8)] relative overflow-visible md:rounded-t-xl md:mx-1 md:mt-1">
                         <TopBar 
                             环境={state.环境} 
                             游戏初始时间={state.游戏初始时间}
@@ -725,7 +757,7 @@ const App: React.FC = () => {
                     </div>
 
                     {/* 中间主要互动区域 */}
-                    <div className="flex-1 flex overflow-hidden relative z-10 mx-1 mb-1">
+                    <div className="flex-1 flex overflow-hidden relative z-10 md:mx-1 md:mb-1">
                         
                         {/* 左侧栏 */}
                         <div className="hidden md:block w-[14.285714%] h-full relative z-20 bg-ink-black/95 border-r border-wuxia-gold/20 flex flex-col shadow-[10px_0_20px_rgba(0,0,0,0.5)]">
@@ -866,6 +898,7 @@ const App: React.FC = () => {
                                 onOpenMemory={openMemory}
                                 onOpenImageManager={openImageManagerWithCheck}
                                 onOpenNovelDecomposition={() => { void openNovelDecompositionWorkbench(); }}
+                                onOpenNovelExport={() => { void openNovelExportWorkbench(); }}
                                 worldEvolutionEnabled={meta.worldEvolutionEnabled}
                                 worldEvolutionUpdating={meta.worldEvolutionUpdating}
                                 enableHeroinePlan={state.gameConfig.启用女主剧情规划 === true}
@@ -919,7 +952,7 @@ const App: React.FC = () => {
                     />
 
                     {!hideBottomTicker && (
-                        <div className="md:hidden shrink-0 h-[32px] bg-ink-black/90 border-t border-wuxia-gold/20 flex items-center text-[10px] font-mono text-wuxia-gold-dark relative mx-1 mb-1 overflow-hidden pb-[env(safe-area-inset-bottom)]">
+                        <div className="md:hidden shrink-0 min-h-[32px] bg-ink-black/90 border-t border-wuxia-gold/20 flex items-center text-[10px] font-mono text-wuxia-gold-dark relative overflow-hidden pb-[env(safe-area-inset-bottom)]">
                             <div className="shrink-0 h-full px-2 flex items-center border-r border-gray-800 text-wuxia-gold/90 tracking-wider">
                                 世界大事
                             </div>
@@ -981,7 +1014,7 @@ const App: React.FC = () => {
                             </div>
 
                             <div className="shrink-0 text-wuxia-gold font-bold ml-2 z-20 bg-ink-black/90 px-2 flex items-center h-full border-l border-gray-800">
-                                【V0.0.1】
+                                【V1.0.3】
                             </div>
                         </div>
                     )}
@@ -998,7 +1031,7 @@ const App: React.FC = () => {
             )}
 
             {/* Global Golden Border Frame */}
-            <div className="pointer-events-none fixed inset-3 z-[100] border-4 border-double border-wuxia-gold/40 rounded-2xl shadow-[inset_0_0_30px_rgba(0,0,0,0.5)]">
+            <div className="pointer-events-none fixed inset-3 z-[100] hidden border-4 border-double border-wuxia-gold/40 rounded-2xl shadow-[inset_0_0_30px_rgba(0,0,0,0.5)] md:block">
                 {/* Corner Ornaments */}
                 <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-wuxia-gold rounded-tl-xl shadow-[-2px_-2px_5px_rgba(0,0,0,0.5)]"></div>
                 <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-wuxia-gold rounded-tr-xl shadow-[2px_-2px_5px_rgba(0,0,0,0.5)]"></div>
@@ -1132,6 +1165,23 @@ const App: React.FC = () => {
                 </懒加载边界>
             )}
 
+            {showNovelExportWorkbench && (
+                <懒加载边界>
+                    <NovelExportWorkbenchModal
+                        open={showNovelExportWorkbench}
+                        settings={state.apiConfig}
+                        history={state.历史记录}
+                        characterName={state.角色?.姓名}
+                        location={state.环境?.具体地点 || state.环境?.中地点 || state.环境?.大地点}
+                        gameTime={state.环境?.时间}
+                        sourceSaveTitle={state.角色?.姓名 || '当前游玩存档'}
+                        onClose={closeNovelExportWorkbench}
+                        requestConfirm={requestConfirm}
+                        onNotify={actions.pushNotification}
+                    />
+                </懒加载边界>
+            )}
+
             <InAppConfirmModal
                 open={confirmState.open}
                 title={confirmState.title}
@@ -1142,6 +1192,7 @@ const App: React.FC = () => {
                 onConfirm={() => resolveConfirm(true)}
                 onCancel={() => resolveConfirm(false)}
             />
+            <AppUpdateProgressModal />
 
             {state.view === 'game' && meta.memorySummaryOpen && (
                 <懒加载边界>

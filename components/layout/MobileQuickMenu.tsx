@@ -27,6 +27,7 @@ type IconName =
     | 'story'
     | 'plan'
     | 'memory'
+    | 'novelExport'
     | 'settings'
     | 'save'
     | 'load'
@@ -53,6 +54,7 @@ const MENU_ICON_MAP: Record<string, IconName> = {
     记忆: 'memory',
     图册: 'grid',
     小说分解: 'novel',
+    导出小说: 'novelExport',
     设置: 'settings',
     保存: 'save',
     读取: 'load',
@@ -88,6 +90,7 @@ const MobileQuickMenu: React.FC<Props> = ({
         '记忆',
         ...(enableImageManager ? ['图册'] : []),
         ...(enableNovelDecomposition ? ['小说分解'] : []),
+        '导出小说',
         '保存',
         '读取',
         '设置',
@@ -285,6 +288,8 @@ const IconGlyph = ({ name, className }: { name: IconName; className?: string }) 
             return <svg viewBox="0 0 24 24" className={svgClass} fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="7.5" /><path d="M12 8.3V12l3 1.7" /></svg>;
         case 'novel':
             return <svg viewBox="0 0 24 24" className={svgClass} fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 5.5h9.5a2.5 2.5 0 0 1 2.5 2.5v10.5H8.5A2.5 2.5 0 0 0 6 21V5.5Z" /><path d="M6 6.5h9a2 2 0 0 1 2 2v10M9 10h6M9 13h6M9 16h4" /></svg>;
+        case 'novelExport':
+            return <svg viewBox="0 0 24 24" className={svgClass} fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 5.5h10a2.5 2.5 0 0 1 2.5 2.5V20H8.5A2.5 2.5 0 0 0 6 22.5z" /><path d="M8.5 9h7M8.5 12h7M8.5 15h4" /><path d="M16 4.8v4M14 6.8h4" /></svg>;
         case 'save':
             return <svg viewBox="0 0 24 24" className={svgClass} fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 4.5h10l2 2V19H6z" /><path d="M8.5 4.5v5h7v-5M8.5 19v-5h7v5" /></svg>;
         case 'load':

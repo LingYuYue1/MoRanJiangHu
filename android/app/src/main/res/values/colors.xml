@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#0E0D0B</color>
+    <color name="colorPrimaryDark">#000000</color>
+    <color name="colorAccent">#E6C86E</color>
+
+    <!-- ActionMode (文本选择浮动工具栏) 配色：浅色背景 + 深色文字，确保可见 -->
+    <color name="actionModeBackground">#F5F5F5</color>
+    <color name="actionMenuItemColor">#1A1A1A</color>
+
+    <!-- AlertDialog (JS alert/confirm 弹窗) 配色 -->
+    <color name="dialogBackground">#1A1A1A</color>
+    <color name="dialogTextColor">#E6E6E6</color>
+    <color name="dialogTitleColor">#E6C86E</color>
+</resources>

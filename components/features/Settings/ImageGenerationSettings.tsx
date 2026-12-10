@@ -11,6 +11,7 @@ import GameButton from '../../ui/GameButton';
 import ToggleSwitch from '../../ui/ToggleSwitch';
 import InlineSelect from '../../ui/InlineSelect';
 import { 规范化接口设置 } from '../../../utils/apiConfig';
+import { 构建拉列表请求头, 应用本站中转 } from '../../../utils/requestHeaders';
 import { 自动场景横屏尺寸选项, 自动场景竖屏尺寸选项 } from '../../../utils/imageSizeOptions';
 
 interface Props {
@@ -493,6 +494,7 @@ const ImageGenerationSettings: React.FC<Props> = ({ settings, onSave }) => {
                 : (targetBackend === 'novelai' ? '请先填写 API 地址与 Persistent API Token。' : '请先填写 API 地址与 API Key。'));
             return null;
         }
+        let 拉列表失败原因 = '';
         try {
             if (targetBackend === 'novelai' && (key === '文生图模型使用模型' || key === '场景生图模型使用模型')) return NovelAI模型建议;
             const base = resolvedBaseUrl.replace(/\/+$/, '');
@@ -503,10 +505,14 @@ const ImageGenerationSettings: React.FC<Props> = ({ settings, onSave }) => {
                 `${base}/models`
             ]));
             for (const url of candidateUrls) {
-                const res = await fetch(url, {
-                    headers: targetNeedsAuth ? { Authorization: `Bearer ${resolvedApiKey}` } : undefined
+                const res = await fetch(应用本站中转(url), {
+                    headers: targetNeedsAuth ? 构建拉列表请求头(settings, resolvedBaseUrl, resolvedApiKey) : undefined
                 });
-                if (!res.ok) continue;
+                if (!res.ok) {
+                    const errBody = await res.text().catch(() => '');
+                    拉列表失败原因 = `HTTP ${res.status}${errBody ? `：${errBody.slice(0, 200)}` : ''}`;
+                    continue;
+                }
                 const data = await res.json();
                 if (data && Array.isArray(data.data)) {
                     return data.data.map((m: any) => m?.id).filter(Boolean);

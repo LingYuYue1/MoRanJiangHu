@@ -1,6 +1,30 @@
 /* Extracted from index.html to avoid Vite HTML inline-css proxy issues */
 @import './components/loader.css';
 
+html,
+body,
+#root {
+  min-width: 100%;
+  min-height: 100%;
+  margin: 0;
+  background: rgb(var(--c-ink-black));
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+
+html {
+  width: 100%;
+  height: 100%;
+  background-color: #000;
+}
+
+body {
+  width: 100%;
+  min-height: 100dvh;
+  background-color: #000;
+  touch-action: manipulation;
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

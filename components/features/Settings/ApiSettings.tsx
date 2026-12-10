@@ -6,12 +6,14 @@ import {
 } from '../../../types';
 import GameButton from '../../ui/GameButton';
 import InlineSelect from '../../ui/InlineSelect';
+import ToggleSwitch from '../../ui/ToggleSwitch';
 import * as textAIService from '../../../services/ai/text';
 import {
     创建接口配置模板,
     供应商标签,
     规范化接口设置
 } from '../../../utils/apiConfig';
+import { 构建拉列表请求头, 应用本站中转, 解析中转源 } from '../../../utils/requestHeaders';
 
 interface Props {
     settings: 接口设置结构;
@@ -207,7 +209,7 @@ const ApiSettings: React.FC<Props> = ({ settings, onSave }) => {
     };
 
     const 校验主剧情最大输出配置 = (): string | null => {
-        if (!activeConfig) return '请先创建并选择一个接口配置。';
+        if (!activeConfig) return '请先创建并选择一个接口方案。';
         const mainModel = 主剧情解析模型.trim();
         if (!mainModel) return '主剧情使用模型为必选项，请先获取列表并选择。';
         const maxTokens = activeConfig.maxTokens;
@@ -225,6 +227,7 @@ const ApiSettings: React.FC<Props> = ({ settings, onSave }) => {
             setMessage('请先填写当前配置的 API Key 和 Base URL');
             return null;
         }
+        let 拉列表失败原因 = '';
         try {
             const base = baseUrlForRequest.replace(/\/+$/, '');
             const normalized = base.replace(/\/v1$/i, '');
@@ -234,21 +237,23 @@ const ApiSettings: React.FC<Props> = ({ settings, onSave }) => {
                 `${base}/models`
             ]));
             for (const url of candidateUrls) {
-                const res = await fetch(url, {
-                    headers: {
-                        Authorization: `Bearer ${apiKeyForRequest}`
-                    }
+                const res = await fetch(应用本站中转(url), {
+                    headers: 构建拉列表请求头(form, baseUrlForRequest, apiKeyForRequest)
                 });
-                if (!res.ok) continue;
+                if (!res.ok) {
+                    const errBody = await res.text().catch(() => '');
+                    拉列表失败原因 = `HTTP ${res.status}${errBody ? `：${errBody.slice(0, 200)}` : ''}`;
+                    continue;
+                }
                 const data = await res.json();
                 if (data && Array.isArray(data.data)) {
                     return data.data.map((m: any) => m?.id).filter(Boolean);
                 }
             }
-            setMessage('获取失败：返回格式错误。');
+            setMessage(`获取失败：${拉列表失败原因 || '返回格式里没有 data 数组'}`);
             return null;
         } catch (e: any) {
-            setMessage(`获取失败：${e.message}`);
+            setMessage(`获取失败：网络错误 ${e?.message || e}${拉列表失败原因 ? `（末次：${拉列表失败原因}）` : ''}`);
             return null;
         }
     };
@@ -385,7 +390,7 @@ const ApiSettings: React.FC<Props> = ({ settings, onSave }) => {
         <div className="space-y-6 text-sm animate-fadeIn">
             <div className="mb-6 flex items-center justify-between border-b border-wuxia-gold/30 pb-3">
                 <div>
-                    <h3 className="text-xl font-bold font-serif text-wuxia-gold">接口配置中心</h3>
+                    <h3 className="text-xl font-bold font-serif text-wuxia-gold">接口方案管理</h3>
                     <div className="mt-1 text-xs text-gray-400">这里只保留主接口连接与主剧情模型设置；功能模型请到对应独立页面管理。</div>
                 </div>
             </div>
@@ -394,7 +399,7 @@ const ApiSettings: React.FC<Props> = ({ settings, onSave }) => {
                 <div className="text-xs text-gray-400">当前支持：Gemini / Claude / OpenAI / DeepSeek / 智谱 / OpenAI 兼容接口。文本请求统一按 Chat Completions 方式发起。</div>
                 <div className="grid gap-3 md:grid-cols-[1fr_auto]">
                     <div className="space-y-2">
-                        <label className="text-sm font-bold text-wuxia-cyan">新建配置 - 供应商</label>
+                        <label className="text-sm font-bold text-wuxia-cyan">新建方案 - 供应商</label>
                         <InlineSelect
                             value={newProvider}
                             options={providerOptions.map((provider) => ({
@@ -407,14 +412,14 @@ const ApiSettings: React.FC<Props> = ({ settings, onSave }) => {
                     </div>
 
                     <div className="md:self-end">
-                        <GameButton onClick={handleCreateConfig} variant="secondary" className="w-full md:w-auto">新建配置</GameButton>
+                        <GameButton onClick={handleCreateConfig} variant="secondary" className="w-full md:w-auto">新建方案</GameButton>
                     </div>
                 </div>
             </div>
 
             {form.configs.length === 0 ? (
                 <div className="rounded-md border border-dashed border-gray-700 bg-black/20 p-6 text-center text-gray-400">
-                    还没有任何接口配置，请先点击上方“新建配置”。
+                    还没有任何方案，先在上面建一个。
                 </div>
             ) : (
                 <div className="grid gap-4 md:grid-cols-[220px_1fr]">
@@ -570,6 +575,31 @@ const ApiSettings: React.FC<Props> = ({ settings, onSave }) => {
                                 <div className="text-[11px] text-gray-400">OpenAI/Gemini/DeepSeek 范围 0-2；Claude 范围 0-1（超过 1 会自动按 1 发送）。</div>
                             </div>
 
+                            <div className="space-y-2">
+                                <label className="text-sm font-bold text-wuxia-cyan">自定义请求头（可选）</label>
+                                <textarea
+                                    value={activeConfig.自定义请求头 || ''}
+                                    onChange={(e) => updateActiveConfig({ 自定义请求头: e.target.value })}
+                                    placeholder={'一行一条，例如：\nX-Title: 墨色江湖\nX-Custom-Auth: xxx'}
+                                    rows={3}
+                                    className="w-full resize-y rounded-md border-2 border-transparent bg-black/50 p-3 font-mono text-xs text-white outline-none transition-all focus:border-wuxia-gold"
+                                />
+                                <div className="text-[11px] text-gray-400">格式 Key: Value，一行一条，# 开头为注释；同名时会覆盖默认的 Content-Type / Authorization。</div>
+                                <div className="text-[11px] text-gray-400">地址含 opencode.ai 时自动补 x-opencode-session（同一配置复用同一 ID），不用手填。</div>
+                            </div>
+
+                            <div className="flex items-start justify-between gap-3 rounded-md border border-gray-700/70 bg-black/40 p-3">
+                                <div className="space-y-1">
+                                    <div className="text-sm font-bold text-wuxia-cyan">禁用预填充</div>
+                                    <div className="text-[11px] text-gray-400">末尾不再以 assistant 消息收尾。Gemini 3.6 Flash 起强制要求；模型名能识别时自动生效，中转站改过模型名再手动打开。</div>
+                                </div>
+                                <ToggleSwitch
+                                    checked={activeConfig.禁用预填充 === true}
+                                    onChange={(next) => updateActiveConfig({ 禁用预填充: next ? true : undefined })}
+                                    ariaLabel="切换禁用预填充"
+                                />
+                            </div>
+
                             <div className="pt-1">
                                 <GameButton
                                     onClick={handleTestConnection}
@@ -682,6 +712,11 @@ const ApiSettings: React.FC<Props> = ({ settings, onSave }) => {
                 <GameButton onClick={handleSave} variant="primary" className="w-full">
                     {showSuccess ? '✔ 配置已保存' : '保存配置'}
                 </GameButton>
+            </div>
+
+            <div className="mt-3 space-y-0.5 break-all text-[11px] leading-5 text-gray-500">
+                <div>运行环境：{typeof window !== 'undefined' ? window.location.origin : '未知'}</div>
+                <div>受限接口中转：{解析中转源() ? `已启用（${解析中转源()}）` : '未启用（本地调试环境）'}</div>
             </div>
 
             {testResultModal.open && (

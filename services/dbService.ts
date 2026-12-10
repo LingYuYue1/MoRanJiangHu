@@ -8,7 +8,7 @@ const DB_NAME = 'WuxiaGameDB';
 const STORE_NAME = 'saves';
 const SETTINGS_STORE = 'settings';
 const IMAGE_ASSETS_STORE = 'image_assets';
-const VERSION = 2;
+const VERSION = 3;
 const 自动存档最大保留数 = 5;
 const 存档导出版本 = 1;
 const 存档保护设置键 = 设置键.存档保护;
@@ -56,6 +56,8 @@ const 估算设置摘要 = (key: string, value: unknown): string => {
                 return `${value.length} 个分解任务`;
             case 设置键.小说分解注入快照:
                 return `${value.length} 个注入快照`;
+            case 设置键.小说导出项目:
+                return `${value.length} 个小说导出项目`;
             case 设置键.音乐曲库:
                 return `${value.length} 首曲目`;
             case 设置键.世界书列表:

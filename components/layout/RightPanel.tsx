@@ -23,6 +23,7 @@ interface Props {
     onOpenMemory: () => void;
     onOpenImageManager?: () => void;
     onOpenNovelDecomposition?: () => void;
+    onOpenNovelExport?: () => void;
     worldEvolutionEnabled?: boolean;
     worldEvolutionUpdating?: boolean;
     enableHeroinePlan?: boolean;
@@ -37,6 +38,7 @@ const RightPanel: React.FC<Props> = ({
     onOpenSocial, onOpenKungfu, onOpenWorld, onOpenMap, onOpenSect,
     onOpenTask, onOpenAgreement, onOpenStory, onOpenHeroinePlan, onOpenMemory, onOpenImageManager,
     onOpenNovelDecomposition,
+    onOpenNovelExport,
     worldEvolutionEnabled = false,
     worldEvolutionUpdating = false,
     enableHeroinePlan = false,
@@ -71,6 +73,7 @@ const RightPanel: React.FC<Props> = ({
         { label: '记忆', action: onOpenMemory, color: 'primary' },
         ...(onOpenImageManager ? [{ label: '图册', action: onOpenImageManager, color: 'secondary' }] : []),
         ...(onOpenNovelDecomposition ? [{ label: '小说分解', action: onOpenNovelDecomposition, color: 'secondary' }] : []),
+        ...(onOpenNovelExport ? [{ label: '导出小说', action: onOpenNovelExport, color: 'secondary' }] : []),
     ];
 
     const SYSTEM_ITEMS = [

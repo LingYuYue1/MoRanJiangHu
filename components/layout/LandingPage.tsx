@@ -2,6 +2,7 @@
 import React from 'react';
 import GameButton from '../ui/GameButton';
 import { GitHubSyncButton } from '../features/Auth/GitHubSyncButton';
+import { checkForAppUpdate } from '../../services/appUpdate';
 
 const requestBrowserFullscreen = () => {
     const doc = document as Document & {
@@ -51,6 +52,21 @@ interface Props {
 }
 
 const LandingPage: React.FC<Props> = ({ onStart, onLoad, onImageManager, onWorldbookManager, onNovelDecomposition, onSettings, hasSave }) => {
+    const [checkingUpdate, setCheckingUpdate] = React.useState(false);
+
+    const handleCheckUpdate = async () => {
+        if (checkingUpdate) return;
+        setCheckingUpdate(true);
+        try {
+            await checkForAppUpdate();
+        } catch (error) {
+            console.error('检查更新失败:', error);
+            window.alert('检查更新失败，请稍后再试。');
+        } finally {
+            setCheckingUpdate(false);
+        }
+    };
+
     return (
         <div className="h-full w-full flex flex-col items-center justify-center relative overflow-hidden bg-black z-40 rounded-xl">
             {/* Background Effects */}
@@ -137,8 +153,20 @@ const LandingPage: React.FC<Props> = ({ onStart, onLoad, onImageManager, onWorld
             </div>
 
             {/* Footer */}
-            <div className="absolute bottom-8 text-[10px] text-gray-600 font-mono tracking-[0.3em] opacity-60" style={{ fontFamily: 'var(--ui-等宽信息-font-family, inherit)', fontSize: 'var(--ui-等宽信息-font-size, 12px)', lineHeight: 'var(--ui-等宽信息-line-height, 1.45)' }}>
-                VER 0.0.1 ALPHA
+            <div className="absolute bottom-6 z-20 flex flex-col items-center gap-2 text-[10px] text-gray-600 font-mono opacity-70" style={{ fontFamily: 'var(--ui-等宽信息-font-family, inherit)', fontSize: 'var(--ui-等宽信息-font-size, 12px)', lineHeight: 'var(--ui-等宽信息-line-height, 1.45)' }}>
+                <div className="tracking-[0.3em]">VER 1.0.3 LOCAL</div>
+                <button
+                    type="button"
+                    onClick={() => { void handleCheckUpdate(); }}
+                    disabled={checkingUpdate}
+                    className="min-w-24 border border-wuxia-gold/25 bg-black/40 px-3 py-1 font-serif text-[11px] tracking-[0.18em] text-wuxia-gold/70 transition-colors hover:border-wuxia-gold/50 hover:bg-black/70 hover:text-wuxia-gold disabled:cursor-wait disabled:opacity-55"
+                    style={{
+                        fontFamily: 'var(--ui-按钮-font-family, inherit)',
+                        lineHeight: 'var(--ui-按钮-line-height, 1.2)'
+                    }}
+                >
+                    {checkingUpdate ? '检查中' : '检查更新'}
+                </button>
             </div>
             
             {/* Ink Drops Decoration */}

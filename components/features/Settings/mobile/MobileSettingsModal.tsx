@@ -20,6 +20,7 @@ const ContextViewer = React.lazy(() => import('../ContextViewer'));
 const RecallModelSettings = React.lazy(() => import('../RecallModelSettings'));
 const MemorySummaryModelSettings = React.lazy(() => import('../MemorySummaryModelSettings'));
 const PolishModelSettings = React.lazy(() => import('../PolishModelSettings'));
+const NovelExportApiSettings = React.lazy(() => import('../NovelExportApiSettings'));
 const WorldEvolutionModelSettings = React.lazy(() => import('../WorldEvolutionModelSettings'));
 const VariableModelSettings = React.lazy(() => import('../VariableModelSettings'));
 const PlanningModelSettings = React.lazy(() => import('../PlanningModelSettings'));
@@ -30,7 +31,7 @@ const MusicSettings = React.lazy(() => import('../MusicSettings'));
 const NpcManager = React.lazy(() => import('../NpcManager'));
 const VariableManager = React.lazy(() => import('../VariableManager'));
 
-type SettingsTab = 'api' | 'image_generation' | 'recall' | 'memory_summary_model' | 'polish' | 'world_evolution' | 'variable_model' | 'planning_model' | 'independent_api_gpt' | 'novel_decomposition' | 'novel_decomposition_runtime' | 'prompt' | 'storage' | 'theme' | 'visual' | 'world' | 'game' | 'reality' | 'tavern_preset' | 'memory' | 'history' | 'context' | 'music' | 'npc_management' | 'variable_manager';
+type SettingsTab = 'api' | 'image_generation' | 'recall' | 'memory_summary_model' | 'polish' | 'novel_export_api' | 'world_evolution' | 'variable_model' | 'planning_model' | 'independent_api_gpt' | 'novel_decomposition' | 'novel_decomposition_runtime' | 'prompt' | 'storage' | 'theme' | 'visual' | 'world' | 'game' | 'reality' | 'tavern_preset' | 'memory' | 'history' | 'context' | 'music' | 'npc_management' | 'variable_manager';
 type RuntimeStateSections = Record<'角色' | '环境' | '社交' | '世界' | '战斗' | '剧情' | '女主剧情规划' | '玩家门派' | '任务列表' | '约定列表' | '记忆系统', unknown>;
 
 type ContextSection = {
@@ -114,6 +115,7 @@ const MobileSettingsModal: React.FC<Props> = ({
         { id: 'recall', label: '回忆' },
         { id: 'memory_summary_model', label: '总结' },
         { id: 'polish', label: '优化' },
+        { id: 'novel_export_api', label: '导出接口' },
         { id: 'world_evolution', label: '演变' },
         { id: 'variable_model', label: '变量' },
         { id: 'planning_model', label: '规划' },
@@ -137,6 +139,7 @@ const MobileSettingsModal: React.FC<Props> = ({
         if (activeTab === 'recall') return <RecallModelSettings settings={apiConfig} onSave={onSaveApi} />;
         if (activeTab === 'memory_summary_model') return <MemorySummaryModelSettings settings={apiConfig} onSave={onSaveApi} />;
         if (activeTab === 'polish') return <PolishModelSettings settings={apiConfig} onSave={onSaveApi} />;
+        if (activeTab === 'novel_export_api') return <NovelExportApiSettings settings={apiConfig} onSave={onSaveApi} />;
         if (activeTab === 'world_evolution') return <WorldEvolutionModelSettings settings={apiConfig} onSave={onSaveApi} />;
         if (activeTab === 'variable_model') return <VariableModelSettings settings={apiConfig} onSave={onSaveApi} />;
         if (activeTab === 'planning_model') return <PlanningModelSettings settings={apiConfig} onSave={onSaveApi} />;

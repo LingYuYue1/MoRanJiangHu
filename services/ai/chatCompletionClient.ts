@@ -1,4 +1,5 @@
 import type { 当前可用接口结构 } from '../../utils/apiConfig';
+import { 构建请求头, 应用本站中转 } from '../../utils/requestHeaders';
 
 export type 通用消息角色 = 'system' | 'user' | 'assistant';
 
@@ -162,6 +163,61 @@ const 是否Reasoner模型 = (modelRaw: string): boolean => {
 
 const 是否Claude模型 = (modelRaw: string): boolean => {
     return (modelRaw || '').toLowerCase().includes('claude');
+};
+
+/**
+ * Gemini 3.6 Flash 起（含 3.7 / 3.8 / 4 系）Google 关掉了预填充：
+ * 请求最后一个非空回合的 role 不能是 model，否则 400 INVALID_ARGUMENT
+ * 「Requests ending with a model turn are not supported」。
+ *
+ * 这里只在模型名足以判断时自动命中；中转站改过模型名时由配置里的
+ * 「禁用预填充」开关强制打开。
+ */
+export const 是否Gemini预填充受限 = (modelRaw: string): boolean => {
+    const model = 标准化模型名(modelRaw);
+    if (!model || !model.includes('gemini')) return false;
+    const matched = model.match(/gemini[-_ ]?(\d+)(?:[.\-_](\d+))?/);
+    if (!matched) return false;
+    const major = Number(matched[1]);
+    const minor = matched[2] ? Number(matched[2]) : 0;
+    if (!Number.isFinite(major)) return false;
+    if (major >= 4) return true;
+    if (major === 3 && minor >= 6) return true;
+    return false;
+};
+
+const 预填充示范提示 = '【以下为本回合约定的输出开头，请从它之后直接续写正文，不要复述这句说明】';
+
+/**
+ * 把末尾的 assistant 预填充改写成合法请求。
+ *
+ * 原来的写法是把「伪装历史」以 assistant 身份塞在末尾，依赖预填充引导文风；
+ * Gemini 3.6+ 会直接拒绝这种请求。改写成 user 消息后语义最接近 few-shot 示范，
+ * 又满足「请求必须以 user 回合结尾」的硬约束。
+ */
+export const 应用预填充兼容 = (
+    messages: 通用消息[],
+    fallbackEnabled: boolean
+): 通用消息[] => {
+    if (!fallbackEnabled) return messages;
+
+    let lastNonEmptyIndex = -1;
+    for (let i = messages.length - 1; i >= 0; i--) {
+        if ((messages[i].content || '').trim()) {
+            lastNonEmptyIndex = i;
+            break;
+        }
+    }
+    if (lastNonEmptyIndex < 0) return messages;
+    if (messages[lastNonEmptyIndex].role !== 'assistant') return messages;
+
+    const patched = messages.map((msg) => ({ ...msg }));
+    const demoContent = (patched[lastNonEmptyIndex].content || '').trim();
+    patched[lastNonEmptyIndex] = {
+        role: 'user',
+        content: `${预填充示范提示}\n\n${demoContent}`
+    };
+    return patched;
 };
 
 const 应用强制JSON消息修正 = (
@@ -544,7 +600,7 @@ const 解析可能是JSON字符串 = (text: string): any | null => {
     }
 };
 
-const 构建OpenAI端点 = (
+export const 构建OpenAI端点 = (
     baseUrlRaw: string,
     supplier: 当前可用接口结构['供应商'],
     modelRaw?: string
@@ -569,6 +625,8 @@ const 构建OpenAI端点 = (
     }
 
     if (/\/v1\/chat\/completions$/i.test(base) || /\/chat\/completions$/i.test(base)) return base;
+    // Gemini 的 OpenAI 兼容层挂在 /v1beta/openai 下，路径里已经带版本段，不能再追加 /v1
+    if (/\/(?:v1beta|v1alpha)\/openai$/i.test(base)) return `${base}/chat/completions`;
     if (/\/v1$/i.test(base)) return `${base}/chat/completions`;
     return `${base}/v1/chat/completions`;
 };
@@ -584,7 +642,7 @@ const 请求OpenAI家族文本 = async (
     errorDetailLimit?: number
 ): Promise<string> => {
     if (!apiConfig.apiKey) throw new Error('Missing API Key');
-    const endpoint = 构建OpenAI端点(apiConfig.baseUrl, apiConfig.供应商, apiConfig.model);
+    const endpoint = 应用本站中转(构建OpenAI端点(apiConfig.baseUrl, apiConfig.供应商, apiConfig.model));
     if (!endpoint) throw new Error('Missing API Base URL');
     const enableStream = !!streamOptions?.stream;
     let useStream = enableStream;
@@ -605,10 +663,7 @@ const 请求OpenAI家族文本 = async (
 
         const response = await fetch(endpoint, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiConfig.apiKey}`
-            },
+            headers: 构建请求头(apiConfig),
             body: JSON.stringify(body),
             signal
         });
@@ -681,12 +736,14 @@ export const 请求模型文本 = async (
         应用强制JSON消息修正(messages, effectiveResponseFormat),
         protocol
     );
+    const 禁用预填充 = apiConfig.禁用预填充 === true || 是否Gemini预填充受限(apiConfig.model);
+    const 兼容后消息 = 应用预填充兼容(normalizedMessages, 禁用预填充);
 
     return 带重试执行(`请求模型文本(${protocol})`, async () => {
         return 请求OpenAI家族文本(
             apiConfig,
             protocol,
-            normalizedMessages,
+            兼容后消息,
             resolvedTemperature,
             options.signal,
             options.streamOptions,

@@ -4,6 +4,7 @@ import GameButton from '../../ui/GameButton';
 import ToggleSwitch from '../../ui/ToggleSwitch';
 import InlineSelect from '../../ui/InlineSelect';
 import { 规范化接口设置 } from '../../../utils/apiConfig';
+import { 构建拉列表请求头 } from '../../../utils/requestHeaders';
 
 interface Props {
     settings: 接口设置结构;
@@ -64,7 +65,7 @@ const HeroinePlanModelSettings: React.FC<Props> = ({ settings, onSave }) => {
             ]));
             for (const url of candidateUrls) {
                 const res = await fetch(url, {
-                    headers: { Authorization: `Bearer ${resolvedApiKey}` }
+                    headers: 构建拉列表请求头(settings, resolvedBaseUrl, resolvedApiKey)
                 });
                 if (!res.ok) continue;
                 const data = await res.json();
